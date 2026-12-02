@@ -185,7 +185,7 @@ async function finishLogin(user){
  try{await window.organizaCloudInit(user.id,activeHousehold.id);}catch(err){message('Seu login foi realizado, mas não consegui carregar os dados do espaço: '+err.message,'error');return;}
  localStorage.removeItem('organiza-new-household-type');localStorage.removeItem('organiza-new-household-name');
  gate.classList.add('auth-hidden');app.classList.remove('auth-hidden');
- let old=document.getElementById('authLogout');if(!old){old=document.createElement('button');old.id='authLogout';old.className='auth-logout';old.textContent='Sair';document.querySelector('.top-actions').prepend(old);old.addEventListener('click',async()=>{await supabase.auth.signOut();location.reload()});}
+ let old=document.getElementById('authLogout');if(!old){old=document.createElement('button');old.id='authLogout';old.className='auth-logout';old.textContent='Trocar conta';old.title='Sair desta conta e entrar com outra';document.querySelector('.top-actions').prepend(old);old.addEventListener('click',async()=>{old.disabled=true;old.textContent='Saindo…';try{if(window.organizaCloudReady&&window.organizaCloudSave){await window.organizaCloudSave(window.organizaState||{transactions:[],bills:[],goals:[]});if(window.organizaCloudLastError)throw new Error(window.organizaCloudLastError)}const {error}=await supabase.auth.signOut({scope:'local'});if(error)throw error;}catch(err){console.error('Não foi possível sair da conta:',err);setCloudStatus('Não foi possível concluir a troca','error');old.disabled=false;old.textContent='Trocar conta';}});}
  let who=document.getElementById('authWho');if(!who){who=document.createElement('span');who.id='authWho';who.className='auth-user';document.querySelector('.top-actions').prepend(who);}
  who.textContent=user.email||activeHousehold.name;who.title=activeHousehold.name+' · '+user.email;
  setCloudStatus('Dados conectados à nuvem','ok');
@@ -212,7 +212,7 @@ async function initAuth(){
  app.classList.add('auth-hidden');
  const {data:{session}}=await supabase.auth.getSession();
  if(session?.user){await finishLogin(session.user);}else{gate.classList.remove('auth-hidden');setMode(false);}
- supabase.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){gate.classList.remove('auth-hidden');app.classList.add('auth-hidden');}});
+ supabase.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){window.organizaCloudReady=false;window.organizaCloudHouseholdId=null;window.organizaCloudLastError=null;localStorage.removeItem('organiza-v1');gate.classList.remove('auth-hidden');app.classList.add('auth-hidden');const logout=el('authLogout');if(logout)logout.remove();const who=el('authWho');if(who)who.remove();setMode(false);el('authEmail').value='';el('authPassword').value='';setCloudStatus('Entre em uma conta para sincronizar');}});
 }
 initAuth();
 
