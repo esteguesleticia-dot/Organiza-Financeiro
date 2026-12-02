@@ -157,6 +157,7 @@ function spreadsheetFiltered(ignoreKind=false){
  return [...state.transactions].filter(t=>(type==='all'||t.type===type)&&(ignoreKind||kind==='all'||(t.type==='expense'&&(t.expenseKind||'variable')===kind))&&[t.description,t.category,t.person].join(' ').toLowerCase().includes(q)&&(period==='all'||(period==='month'?t.date.slice(0,7)===now.slice(0,7):(t.date>=weekISO&&t.date<=now)))).sort((a,b)=>b.date.localeCompare(a.date));
 }
 function renderSpreadsheet(){
+ const activeView=$('sheetType').value==='expense'&&$('sheetExpenseKind').value!=='all'?$('sheetExpenseKind').value:'all';document.querySelectorAll('[data-sheet-view]').forEach(tab=>tab.classList.toggle('active',tab.dataset.sheetView===activeView));
  const rows=spreadsheetFiltered(),summaryRows=spreadsheetFiltered(true),inc=sum(rows,'income'),out=sum(rows,'expense'),fixed=summaryRows.filter(t=>t.type==='expense'&&(t.expenseKind||'variable')==='fixed').reduce((a,t)=>a+Number(t.amount||0),0),variable=summaryRows.filter(t=>t.type==='expense'&&(t.expenseKind||'variable')!=='fixed').reduce((a,t)=>a+Number(t.amount||0),0);
  $('sheetIncome').textContent=money(inc);$('sheetExpense').textContent=money(out);$('sheetBalance').textContent=money(inc-out);$('sheetBalance').className=inc-out>=0?'positive':'negative';$('sheetCount').textContent=rows.length;
  $('sheetFixedTotal').textContent=money(fixed);$('sheetVariableTotal').textContent=money(variable);
