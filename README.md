@@ -14,7 +14,7 @@ Aplicação de organização financeira pessoal e familiar, em desenvolvimento.
 - Layout responsivo para computador e celular.
 
 ## Backend Supabase
-O frontend já está conectado ao Supabase Auth para cadastro, login, sessão e criação do espaço individual/familiar. O esquema em `supabase/schema.sql` inclui:
+O frontend está conectado ao Supabase Auth e sincroniza lançamentos, contas a pagar e metas com o espaço financeiro no Supabase. O esquema em `supabase/schema.sql` inclui:
 - Perfis e autenticação via Supabase Auth.
 - Espaços individuais e familiares, membros e papéis.
 - Lançamentos, contas a pagar, categorias, metas e orçamentos.
@@ -28,7 +28,7 @@ Consulte [supabase/SETUP.md](supabase/SETUP.md) para configurar seu projeto.
 Antes de abrir o app, execute `supabase/schema.sql` no SQL Editor do Supabase e configure as URLs de autenticação conforme `supabase/SETUP.md`. Depois, abra o site publicado ou sirva a pasta por um servidor local. O app apresentará a tela de cadastro/login.
 
 ## Limitações atuais
-Os lançamentos, contas e metas ainda são salvos no armazenamento local do navegador (`localStorage`); a sincronização desses dados com o banco e os convites para outros membros da família ainda não foram concluídos. O assistente não está conectado a um modelo de IA. Open Finance, alertas automáticos e integração bancária também não estão ativos. Não insira credenciais bancárias ou dados sensíveis nesta demonstração.
+Os dados de lançamentos, contas a pagar e metas são carregados e salvos no Supabase após o login; o navegador mantém uma cópia local para continuidade. O convite/entrada de novos membros da família, atualização em tempo real entre sessões abertas e sincronização de orçamentos, cartões, parcelas e notificações ainda não foram concluídos. O assistente não está conectado a um modelo de IA. Open Finance, alertas automáticos e integração bancária também não estão ativos. Não insira credenciais bancárias ou dados sensíveis nesta demonstração.
 
 ## Segurança
 Nunca publique uma chave Supabase `service_role`, senhas de banco ou segredos privados. No navegador, use somente a chave publicável/anon com RLS corretamente habilitado.
