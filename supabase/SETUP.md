@@ -1,35 +1,35 @@
 # Preparar o banco de dados e a autenticação
 
-O projeto usa Supabase (PostgreSQL + Auth) como backend planejado.
+O projeto já está configurado para usar o projeto Supabase Organiza. A interface de cadastro/login foi conectada ao Supabase Auth.
 
-## 1. Criar projeto
-1. Acesse https://supabase.com/dashboard e crie um projeto.
-2. Escolha uma senha forte para o banco e guarde-a em um gerenciador de senhas.
-3. Aguarde a criação do banco.
+## 1. Executar o banco de dados (obrigatório)
+1. Acesse https://supabase.com/dashboard e abra o projeto conectado ao app.
+2. No menu, abra **SQL Editor**.
+3. Abra o arquivo [schema.sql](./schema.sql) deste repositório.
+4. Copie o conteúdo completo, cole no SQL Editor e execute.
+5. Confirme em **Table Editor** que as tabelas foram criadas.
 
-## 2. Criar as tabelas e políticas
-1. No painel do Supabase, abra **SQL Editor**.
-2. Abra o arquivo `supabase/schema.sql deste repositório.
-3. Copie o conteúdo completo, cole no SQL Editor e execute.
-4. Confirme que as tabelas foram criadas em **Table Editor**.
+O esquema inclui perfis, espaços individuais/familiares, membros e permissões, categorias, lançamentos, contas, metas, orçamentos, cartões, parcelas e notificações. As tabelas financeiras usam Row Level Security (RLS).
 
-O esquema inclui perfis, espaços individuais/familiares, membros e permissões, categorias, lançamentos, contas, metas, orçamentos, cartões, parcelas e notificações. As tabelas financeiras usam Row Level Security (RLS) para limitar o acesso aos membros do espaço.
+## 2. Autenticação por e-mail
+1. No Supabase, abra **Authentication → Providers** e habilite **Email**.
+2. Em **Authentication → URL Configuration**, configure a URL do site publicado como Site URL e adicione-a em Redirect URLs.
+3. Para testar localmente, adicione também a URL local usada pelo servidor de desenvolvimento (por exemplo, http://localhost:5500/**).
+4. Se a confirmação de e-mail estiver habilitada, o usuário deverá confirmar o endereço antes do primeiro login.
 
-## 3. Configurar a chave pública
-1. No Supabase, abra **Project Settings → API** (ou **Data API**, conforme a versão do painel).
-2. Copie a Project URL e a chave publicável/anon.
-3. Copie `supabase/config.example.js` para `supabase/config.js`.
-4. Preencha `url` e `anonKey` com os valores do seu projeto.
+## 3. Configuração do frontend
+O arquivo `supabase/config.js` já contém a Project URL e a chave publicável informadas para este projeto. Essa chave é apropriada para uso no navegador, desde que as políticas RLS estejam ativas.
 
-A chave publicável/anon não substitui as políticas RLS. Nunca exponha a chave `service_role`, senhas do banco ou segredos privados em arquivos do navegador ou no GitHub.
+Nunca coloque `service_role`/secret keys, senha do banco ou outros segredos em arquivos frontend ou no GitHub.
 
-## 4. Ativar autenticação
-No painel **Authentication → Providers**, habilite Email. Para testes, configure também as URLs autorizadas do site em **Authentication → URL Configuration**. Em produção, use um domínio HTTPS próprio.
+## 4. O que já está conectado
+- Cliente Supabase carregado no navegador.
+- Cadastro de usuário com nome, e-mail e senha.
+- Login e encerramento de sessão.
+- Criação automática do espaço individual ou familiar após autenticação, usando a função segura `create_household_with_owner`.
+- Consulta de associação a um espaço existente.
 
-## 5. Próxima integração
-Depois que o projeto Supabase estiver criado, a aplicação poderá ser conectada à autenticação, à criação do espaço financeiro e à leitura/gravação dos registros. O SQL já inclui a função segura `create_household_with_owner`, que cria o espaço e vincula o primeiro usuário como proprietário.
+## 5. O que ainda falta
+A autenticação está integrada, mas os lançamentos, contas e metas da interface ainda são salvos no armazenamento local do navegador. A sincronização dessas informações com as tabelas do Supabase e o convite de outros membros da família serão implementados em etapas seguintes. Não considere os dados sincronizados entre dispositivos ou pessoas ainda.
 
-## Observações
-- O arquivo `config.js` não deve conter service role key.
-- Não use dados bancários reais durante testes.
-- O esquema SQL é a fundação do backend; a interface atual ainda usa armazenamento local até a integração de autenticação e sincronização ser concluída.
+O SQL foi adicionado ao GitHub, mas precisa ser executado no painel do Supabase para ativar as tabelas, políticas e funções.
