@@ -340,8 +340,7 @@ window.organizaRefreshFromCloud=async function(){
     const refreshed={
       transactions:(txRes.data||[]).map(t=>({id:t.id,type:t.transaction_type,amount:Number(t.amount),description:t.description,category:decodeCategory(t.notes),date:t.transaction_date,person:window.organizaMemberNames?.[t.created_by]||'Membro',created_by:t.created_by})),
       bills:(billRes.data||[]).map(b=>({id:b.id,name:b.description,amount:Number(b.amount),date:b.due_date,category:decodeCategory(b.notes),paid:b.status==='paid',created_by:b.created_by})),
-      goals:(goalRes.data||[]).map(g=>({id:g.id,name:g.title,target:Number(g.target_amount),saved:Number(g.saved_amount),created_by:g.created_by})),
-      goals:(goalRes.data||[]).map(g=>({id:g.id,name:g.title,target:Number(g.target_amount),saved:Number(g.saved_amount)}))
+      goals:(goalRes.data||[]).map(g=>({id:g.id,name:g.title,target:Number(g.target_amount),saved:Number(g.saved_amount),created_by:g.created_by}))
     };
     window.organizaState=refreshed;
     localStorage.setItem('organiza-v1',JSON.stringify(refreshed));
