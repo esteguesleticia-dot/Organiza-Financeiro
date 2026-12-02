@@ -110,7 +110,7 @@ async function save(){window.organizaState=state;localStorage.setItem('organiza-
 const $=id=>document.getElementById(id);
 function setCloudStatus(text,kind=''){const el=$('cloudSyncStatus');if(!el)return;el.textContent=text;el.className='cloud-sync'+(kind?' '+kind:'')}
 function formatDate(s){if(!s)return '—';return new Date(s+'T12:00:00').toLocaleDateString('pt-BR')}
-function showPage(name){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));$('page-'+name).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));const titles={dashboard:'Olá! Vamos cuidar do seu dinheiro? ✨',transactions:'Seus lançamentos',bills:'Contas a pagar',goals:'Metas que saem do papel',assistant:'Converse com seu assistente',reports:'Seus números em perspectiva',family:'Seu espaço familiar'};$('pageTitle').textContent=titles[name];if(name==='transactions')renderTransactions();if(name==='bills')renderBills();if(name==='goals')renderGoals();if(name==='reports')renderReports()}
+function showPage(name){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));$('page-'+name).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));const titles={dashboard:'Olá! Vamos cuidar do seu dinheiro? ✨',transactions:'Seus lançamentos',bills:'Contas a pagar',goals:'Metas que saem do papel',assistant:'Converse com seu assistente',reports:'Seus números em perspectiva',family:'Seu espaço familiar'};$('pageTitle').textContent=titles[name];if(name==='transactions')renderTransactions();if(name==='bills')renderBills();if(name==='goals')renderGoals();if(name==='reports')renderReports();if(name==='family')window.renderFamilyPage?.()}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 $('today').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
 $('mode').addEventListener('change',()=>{});
@@ -128,31 +128,10 @@ async function deleteTx(id){if(confirm('Excluir este lançamento?')){if(window.o
 function renderBills(){const open=state.bills.filter(b=>!b.paid),now=todayISO(),week=new Date();week.setDate(week.getDate()+7);const weekISO=new Date(week.getTime()-week.getTimezoneOffset()*60000).toISOString().slice(0,10);$('billOpen').textContent=money(open.reduce((a,b)=>a+b.amount,0));$('billWeek').textContent=money(open.filter(b=>b.date>=now&&b.date<=weekISO).reduce((a,b)=>a+b.amount,0));$('billPaid').textContent=money(state.bills.filter(b=>b.paid).reduce((a,b)=>a+b.amount,0));$('billLate').textContent=money(open.filter(b=>b.date<now).reduce((a,b)=>a+b.amount,0));$('billRows').innerHTML=[...state.bills].sort((a,b)=>a.date.localeCompare(b.date)).map(b=>'<tr><td><b>'+esc(b.name)+'</b></td><td>'+esc(b.category)+'</td><td>'+formatDate(b.date)+'</td><td><span class="tag '+(b.paid?'paid':b.date<now?'due':'')+'">'+(b.paid?'Paga':b.date<now?'Em atraso':'Pendente')+'</span></td><td class="right"><b>'+money(b.amount)+'</b></td><td><button class="action" title="'+(b.paid?'Reabrir':'Marcar como paga')+'" onclick="toggleBill(\''+b.id+'\')">'+(b.paid?'↶':'✓')+'</button> <button class="action" onclick="deleteBill(\''+b.id+'\')">×</button></td></tr>').join('')||'<tr><td colspan="6" class="empty">Nenhuma conta cadastrada.</td></tr>'}
 function toggleBill(id){const b=state.bills.find(x=>x.id===id);if(!b)return;if(b.paid){b.paid=false;state.transactions=state.transactions.filter(t=>t.id!==b.id)}else{b.paid=true;const payment={id:b.id,type:'expense',amount:b.amount,description:b.name,category:b.category,date:todayISO(),person:window.organizaCurrentUserName||'Eu',created_by:window.organizaCurrentUserId};const existing=state.transactions.findIndex(t=>t.id===b.id);if(existing>=0)state.transactions[existing]=payment;else state.transactions.push(payment)}save()}
 async function deleteBill(id){if(confirm('Excluir esta conta?')){if(window.organizaCloudDelete)await window.organizaCloudDelete('bills',id);state.bills=state.bills.filter(b=>b.id!==id);save()}}
-async function renderFamilyPage(){
- if(!activeHousehold)return;
- el('familyTitle').textContent=activeHousehold.household_type==='family'?activeHousehold.name:'Compartilhamento familiar';
- el('familyIntro').textContent=activeHousehold.household_type==='family'?'Este painel é compartilhado: cada pessoa entra com seu próprio acesso e os lançamentos aparecem juntos.':'Seu espaço individual é privado. Você pode entrar em um painel familiar usando um código de convite.';
- if(activeHousehold.household_type!=='family')return;
- const {data:members,error}=await supabase.from('household_members').select('user_id,role,display_name,joined_at').eq('household_id',activeHousehold.id).order('joined_at',{ascending:true});
- if(error){el('familyMembers').innerHTML='<div class="empty">Não foi possível carregar os participantes: '+esc(error.message)+'</div>';return;}
- const ids=(members||[]).map(m=>m.user_id);
- const profiles=ids.length?await supabase.from('profiles').select('id,full_name').in('id',ids):{data:[]};
- const names=Object.fromEntries((profiles.data||[]).map(p=>[p.id,p.full_name||'Membro']));
- el('familyMemberCount').textContent=(members||[]).length+' pessoa(s)';
- el('familyMembers').innerHTML=(members||[]).map(m=>'<div class="list-row"><div class="list-left"><div class="avatar">'+esc((names[m.user_id]||m.display_name||'M').trim().split(/\\s+/).slice(0,2).map(v=>v[0]).join('').toUpperCase())+'</div><div><b>'+esc(names[m.user_id]||m.display_name||'Membro')+'</b><small>'+esc(m.user_id===window.organizaCurrentUserId?'Você': 'Participante')+'</small></div></div><span class="tag '+(m.role==='owner'?'paid':'')+'">'+(m.role==='owner'?'Proprietário':m.role==='admin'?'Administrador':'Membro')+'</span></div>').join('')||'<div class="empty">Nenhum participante encontrado.</div>';
-}
-el('createInviteBtn').addEventListener('click',async()=>{
- const btn=el('createInviteBtn');btn.disabled=true;btn.textContent='Gerando…';
- try{const {data,error}=await supabase.rpc('create_household_invite',{target_household:activeHousehold.id});if(error)throw error;el('inviteResult').innerHTML='<div class="panel" style="background:#f1f7f3;box-shadow:none;padding:14px"><small style="color:var(--muted)">CÓDIGO DE CONVITE · VÁLIDO POR 7 DIAS</small><h2 style="letter-spacing:3px;margin:8px 0;font:800 25px Manrope">'+esc(data)+'</h2><button class="secondary" type="button" id="copyInviteBtn">Copiar código</button></div>';el('copyInviteBtn').addEventListener('click',()=>navigator.clipboard.writeText(String(data)));}catch(err){el('inviteResult').innerHTML='<p class="notice" style="color:#bd5d56">'+esc(err.message||'Não foi possível gerar o convite.')+'</p>';}finally{btn.disabled=false;btn.textContent='＋ Gerar código de convite';}
-});
-el('joinFamilyForm').addEventListener('submit',async e=>{
- e.preventDefault();const btn=e.submitter||e.target.querySelector('button');btn.disabled=true;btn.textContent='Verificando código…';
- try{const code=el('familyInviteCode').value.trim().toUpperCase();const {data,error}=await supabase.rpc('accept_household_invite',{invite_code_input:code});if(error)throw error;localStorage.setItem('organiza-active-household-'+window.organizaCurrentUserId,data);location.reload();}catch(err){message(err.message||'Não foi possível entrar no painel familiar.','error');alert(err.message||'Não foi possível entrar no painel familiar.');btn.disabled=false;btn.textContent='Entrar no painel familiar';}
-});
 function renderGoals(){$('goalCards').innerHTML=state.goals.map(g=>{const pct=Math.min(100,g.saved/g.target*100);return '<div class="goal"><div class="goal-top"><span class="tag">✧ Objetivo</span><button class="action" onclick="addToGoal(\''+g.id+'\')">＋</button></div><h3>'+esc(g.name)+'</h3><p>Continue avançando no seu ritmo.</p><div class="progress"><span style="width:'+pct+'%"></span></div><div class="goal-foot"><b>'+money(g.saved)+' guardados</b><span>'+pct.toFixed(0)+'%</span></div><div class="goal-foot" style="margin-top:6px">Meta: '+money(g.target)+'</div></div>'}).join('')||'<div class="panel empty">Você ainda não criou metas.</div>'}
 function addToGoal(id){const v=Number(prompt('Quanto deseja adicionar a esta meta? (R$)'));if(v>0){state.goals.find(g=>g.id===id).saved+=v;save()}}
 function renderReports(){const tx=filteredTx(),inc=sum(tx,'income'),out=sum(tx,'expense'),cats={};tx.filter(t=>t.type==='expense').forEach(t=>cats[t.category]=(cats[t.category]||0)+t.amount);const sorted=Object.entries(cats).sort((a,b)=>b[1]-a[1]);$('reportBalance').textContent=money(inc-out);$('reportAvg').textContent=money(tx.filter(t=>t.type==='expense').length?out/tx.filter(t=>t.type==='expense').length:0);$('reportTop').textContent=sorted[0]?.[0]||'—';$('reportCount').textContent=tx.length;$('reportRows').innerHTML=sorted.map(([c,v])=>'<tr><td>'+esc(c)+'</td><td>'+tx.filter(t=>t.type==='expense'&&t.category===c).length+'</td><td class="right"><b>'+money(v)+'</b></td></tr>').join('')||'<tr><td colspan="3" class="empty">Sem despesas cadastradas.</td></tr>'}
-function renderAll(){renderDashboard();if($('page-transactions').classList.contains('active'))renderTransactions();if($('page-bills').classList.contains('active'))renderBills();if($('page-goals').classList.contains('active'))renderGoals();if($('page-reports').classList.contains('active'))renderReports()}
+function renderAll(){renderDashboard();if($('page-transactions').classList.contains('active'))renderTransactions();if($('page-bills').classList.contains('active'))renderBills();if($('page-goals').classList.contains('active'))renderGoals();if($('page-reports').classList.contains('active'))renderReports();if($('page-family').classList.contains('active'))window.renderFamilyPage?.()}
 function openModal(){$('txDate').value=todayISO();$('modal').classList.add('open')}function closeModal(){$('modal').classList.remove('open')}
 $('txForm').addEventListener('submit',e=>{e.preventDefault();state.transactions.push({id:uid(),type:$('txType').value,amount:Number($('txAmount').value),description:$('txDesc').value.trim(),category:$('txCategory').value,date:$('txDate').value,person:window.organizaCurrentUserName||'Eu',created_by:window.organizaCurrentUserId});e.target.reset();closeModal();save()});
 function openBillModal(){$('billDate').value=todayISO();$('billModal').classList.add('open')}function closeBillModal(){$('billModal').classList.remove('open')}
@@ -177,6 +156,28 @@ const gate=document.getElementById('authGate'),app=document.getElementById('orga
 const form=document.getElementById('authForm'),status=document.getElementById('authStatus');
 let creating=false,activeHousehold=null,activeUser=null,activeMemberRole='member';
 const el=id=>document.getElementById(id);
+window.renderFamilyPage=async function(){
+ if(!activeHousehold)return;
+ el('familyTitle').textContent=activeHousehold.household_type==='family'?activeHousehold.name:'Compartilhamento familiar';
+ el('familyIntro').textContent=activeHousehold.household_type==='family'?'Este painel é compartilhado: cada pessoa entra com seu próprio acesso e os lançamentos aparecem juntos.':'Seu espaço individual é privado. Você pode entrar em um painel familiar usando um código de convite.';
+ if(activeHousehold.household_type!=='family')return;
+ const {data:members,error}=await supabase.from('household_members').select('user_id,role,display_name,joined_at').eq('household_id',activeHousehold.id).order('joined_at',{ascending:true});
+ if(error){el('familyMembers').innerHTML='<div class="empty">Não foi possível carregar os participantes: '+esc(error.message)+'</div>';return;}
+ const ids=(members||[]).map(m=>m.user_id);
+ const profiles=ids.length?await supabase.from('profiles').select('id,full_name').in('id',ids):{data:[]};
+ const names=Object.fromEntries((profiles.data||[]).map(p=>[p.id,p.full_name||'Membro']));
+ el('familyMemberCount').textContent=(members||[]).length+' pessoa(s)';
+ el('familyMembers').innerHTML=(members||[]).map(m=>'<div class="list-row"><div class="list-left"><div class="avatar">'+esc((names[m.user_id]||m.display_name||'M').trim().split(/\\s+/).slice(0,2).map(v=>v[0]).join('').toUpperCase())+'</div><div><b>'+esc(names[m.user_id]||m.display_name||'Membro')+'</b><small>'+esc(m.user_id===window.organizaCurrentUserId?'Você': 'Participante')+'</small></div></div><span class="tag '+(m.role==='owner'?'paid':'')+'">'+(m.role==='owner'?'Proprietário':m.role==='admin'?'Administrador':'Membro')+'</span></div>').join('')||'<div class="empty">Nenhum participante encontrado.</div>';
+}
+el('createInviteBtn').addEventListener('click',async()=>{
+ const btn=el('createInviteBtn');btn.disabled=true;btn.textContent='Gerando…';
+ try{const {data,error}=await supabase.rpc('create_household_invite',{target_household:activeHousehold.id});if(error)throw error;el('inviteResult').innerHTML='<div class="panel" style="background:#f1f7f3;box-shadow:none;padding:14px"><small style="color:var(--muted)">CÓDIGO DE CONVITE · VÁLIDO POR 7 DIAS</small><h2 style="letter-spacing:3px;margin:8px 0;font:800 25px Manrope">'+esc(data)+'</h2><button class="secondary" type="button" id="copyInviteBtn">Copiar código</button></div>';el('copyInviteBtn').addEventListener('click',()=>navigator.clipboard.writeText(String(data)));}catch(err){el('inviteResult').innerHTML='<p class="notice" style="color:#bd5d56">'+esc(err.message||'Não foi possível gerar o convite.')+'</p>';}finally{btn.disabled=false;btn.textContent='＋ Gerar código de convite';}
+});
+el('joinFamilyForm').addEventListener('submit',async e=>{
+ e.preventDefault();const btn=e.submitter||e.target.querySelector('button');btn.disabled=true;btn.textContent='Verificando código…';
+ try{const code=el('familyInviteCode').value.trim().toUpperCase();const {data,error}=await supabase.rpc('accept_household_invite',{invite_code_input:code});if(error)throw error;await window.organizaCloudSave(window.organizaState||{transactions:[],bills:[],goals:[]});if(window.organizaCloudLastError)throw new Error(window.organizaCloudLastError);localStorage.removeItem('organiza-v1');localStorage.setItem('organiza-active-household-'+window.organizaCurrentUserId,data);location.reload();}catch(err){message(err.message||'Não foi possível entrar no painel familiar.','error');alert(err.message||'Não foi possível entrar no painel familiar.');btn.disabled=false;btn.textContent='Entrar no painel familiar';}
+});
+
 function message(text,kind=''){status.textContent=text;status.className='auth-status '+kind}
 function setMode(create){
  creating=create;
@@ -196,7 +197,7 @@ el('authToggle').addEventListener('click',()=>setMode(!creating));
 async function finishLogin(user,preferredHouseholdId=null){
  message('Conectando ao seu espaço financeiro…');activeUser=user;window.organizaCurrentUserId=user.id;
  const savedHousehold=preferredHouseholdId||localStorage.getItem('organiza-active-household-'+user.id);
- let memberQuery=supabase.from('household_members').select('household_id,role,display_name,households(id,name,household_type)').eq('user_id',user.id);
+ let memberQuery=supabase.from('household_members').select('household_id,user_id,role,display_name,households(id,name,household_type)').eq('user_id',user.id);
  if(savedHousehold)memberQuery=memberQuery.eq('household_id',savedHousehold);
  let {data:members,error}=await memberQuery.order('joined_at',{ascending:true});
  if(error){message('Sua conta foi autenticada, mas não consegui acessar os espaços. Detalhe: '+error.message,'error');return;}
