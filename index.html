@@ -200,7 +200,7 @@ async function finishLogin(user,preferredHouseholdId=null){
  if(savedHousehold)memberQuery=memberQuery.eq('household_id',savedHousehold);
  let {data:members,error}=await memberQuery.order('joined_at',{ascending:true});
  if(error){message('Sua conta foi autenticada, mas não consegui acessar os espaços. Detalhe: '+error.message,'error');return;}
- if((!members||!members.length)&&savedHousehold){const fallback=await supabase.from('household_members').select('household_id,role,display_name,households(id,name,household_type)').eq('user_id',user.id).order('joined_at',{ascending:true});members=fallback.data;error=fallback.error;}
+ if((!members||!members.length)&&savedHousehold){const fallback=await supabase.from('household_members').select('household_id,user_id,role,display_name,households(id,name,household_type)').eq('user_id',user.id).order('joined_at',{ascending:true});members=fallback.data;error=fallback.error;}
  if(error){message('Não foi possível carregar seus espaços: '+error.message,'error');return;}
  if(members&&members.length){activeHousehold=members[0].households;activeMemberRole=members[0].role;localStorage.setItem('organiza-active-household-'+user.id,members[0].household_id);}
  else{
@@ -210,7 +210,7 @@ async function finishLogin(user,preferredHouseholdId=null){
   if(createError){message('Login realizado, mas não foi possível criar seu espaço. Verifique se executou o schema.sql atualizado. '+createError.message,'error');return;}
   activeHousehold={id:householdId,name,household_type:kind};activeMemberRole='owner';localStorage.setItem('organiza-active-household-'+user.id,householdId);
  }
- const memberIds=(members||[]).map(m=>m.user_id);const profileRes=memberIds.length?await supabase.from('profiles').select('id,full_name').in('id',memberIds):{data:[],error:null};
+ const allMembersRes=await supabase.from('household_members').select('user_id').eq('household_id',activeHousehold.id);const memberIds=(allMembersRes.data||[]).map(m=>m.user_id);const profileRes=memberIds.length?await supabase.from('profiles').select('id,full_name').in('id',memberIds):{data:[],error:null};
  window.organizaMemberNames=Object.fromEntries((profileRes.data||[]).map(p=>[p.id,p.full_name||'Membro']));
  const profileName=user.user_metadata?.full_name||window.organizaMemberNames[user.id]||user.email?.split('@')[0]||'Meu perfil';window.organizaCurrentUserName=profileName;
  try{await window.organizaCloudInit(user.id,activeHousehold.id);}catch(err){message('Seu login foi realizado, mas não consegui carregar os dados do espaço: '+err.message,'error');return;}
@@ -244,7 +244,7 @@ async function initAuth(){
  app.classList.add('auth-hidden');
  const {data:{session}}=await supabase.auth.getSession();
  if(session?.user){await finishLogin(session.user);}else{gate.classList.remove('auth-hidden');setMode(false);}
- supabase.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){window.organizaCloudReady=false;window.organizaCloudHouseholdId=null;window.organizaCloudLastError=null;localStorage.removeItem('organiza-v1');gate.classList.remove('auth-hidden');app.classList.add('auth-hidden');const logout=el('authLogout');if(logout)logout.remove();const who=el('authWho');if(who)who.remove();setMode(false);el('authEmail').value='';el('authPassword').value='';setCloudStatus('Entre em uma conta para sincronizar');}});
+ supabase.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){window.organizaCloudReady=false;window.organizaCloudHouseholdId=null;window.organizaCloudLastError=null;if(window.organizaRealtimeChannel){supabase.removeChannel(window.organizaRealtimeChannel);window.organizaRealtimeChannel=null;}localStorage.removeItem('organiza-v1');gate.classList.remove('auth-hidden');app.classList.add('auth-hidden');const logout=el('authLogout');if(logout)logout.remove();const who=el('authWho');if(who)who.remove();setMode(false);el('authEmail').value='';el('authPassword').value='';setCloudStatus('Entre em uma conta para sincronizar');}});
 }
 initAuth();
 
