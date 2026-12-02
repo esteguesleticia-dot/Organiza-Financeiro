@@ -214,6 +214,7 @@ async function finishLogin(user,preferredHouseholdId=null){
  window.organizaMemberNames=Object.fromEntries((profileRes.data||[]).map(p=>[p.id,p.full_name||'Membro']));
  const profileName=user.user_metadata?.full_name||window.organizaMemberNames[user.id]||user.email?.split('@')[0]||'Meu perfil';window.organizaCurrentUserName=profileName;
  try{await window.organizaCloudInit(user.id,activeHousehold.id);}catch(err){message('Seu login foi realizado, mas não consegui carregar os dados do espaço: '+err.message,'error');return;}
+ window.organizaSetupRealtime(activeHousehold.id);
  localStorage.removeItem('organiza-new-household-type');localStorage.removeItem('organiza-new-household-name');
  gate.classList.add('auth-hidden');app.classList.remove('auth-hidden');
  el('profileName').textContent=profileName;el('profileEmail').textContent=activeHousehold.name;el('modeBadge').textContent=activeHousehold.household_type==='family'?'♧ Família':'◉ Individual';
@@ -300,6 +301,54 @@ window.organizaCloudDelete=async function(table,id){
   if(!window.organizaCloudReady||!window.organizaCloudHouseholdId)return;
   const {error}=await supabase.from(table).delete().eq('id',id).eq('household_id',window.organizaCloudHouseholdId);
   if(error){console.error('Falha ao excluir dado no Supabase:',error);throw error;}
+};
+let realtimeRefreshTimer=null,realtimeRefreshBusy=false,realtimeRefreshAgain=false;
+window.organizaRefreshFromCloud=async function(){
+  if(!window.organizaCloudReady||!window.organizaCloudHouseholdId)return;
+  if(realtimeRefreshBusy){realtimeRefreshAgain=true;return;}
+  realtimeRefreshBusy=true;
+  try{
+    await cloudSaveQueue.catch(()=>{});
+    const householdId=window.organizaCloudHouseholdId;
+    const [txRes,billRes,goalRes]=await Promise.all([
+      supabase.from('transactions').select('*').eq('household_id',householdId),
+      supabase.from('bills').select('*').eq('household_id',householdId),
+      supabase.from('goals').select('*').eq('household_id',householdId)
+    ]);
+    const error=txRes.error||billRes.error||goalRes.error;
+    if(error)throw error;
+    const decodeCategory=notes=>String(notes||'').startsWith('__organiza_category:')?String(notes).slice(20):'Outros';
+    const refreshed={
+      transactions:(txRes.data||[]).map(t=>({id:t.id,type:t.transaction_type,amount:Number(t.amount),description:t.description,category:decodeCategory(t.notes),date:t.transaction_date,person:window.organizaMemberNames?.[t.created_by]||'Membro',created_by:t.created_by})),
+      bills:(billRes.data||[]).map(b=>({id:b.id,name:b.description,amount:Number(b.amount),date:b.due_date,category:decodeCategory(b.notes),paid:b.status==='paid'})),
+      goals:(goalRes.data||[]).map(g=>({id:g.id,name:g.title,target:Number(g.target_amount),saved:Number(g.saved_amount)}))
+    };
+    window.organizaState=refreshed;
+    localStorage.setItem('organiza-v1',JSON.stringify(refreshed));
+    window.dispatchEvent(new CustomEvent('organiza-cloud-loaded'));
+    setCloudStatus('Atualizado em tempo real','ok');
+  }catch(err){
+    console.error('Não foi possível atualizar os dados compartilhados:',err);
+    setCloudStatus('Falha ao atualizar dados','error');
+  }finally{
+    realtimeRefreshBusy=false;
+    if(realtimeRefreshAgain){realtimeRefreshAgain=false;window.organizaRefreshFromCloud();}
+  }
+};
+window.organizaSetupRealtime=function(householdId){
+  if(window.organizaRealtimeChannel)supabase.removeChannel(window.organizaRealtimeChannel);
+  const refresh=()=>{
+    if(realtimeRefreshTimer)clearTimeout(realtimeRefreshTimer);
+    realtimeRefreshTimer=setTimeout(()=>window.organizaRefreshFromCloud(),300);
+  };
+  let channel=supabase.channel('organiza-household-'+householdId);
+  ['transactions','bills','goals'].forEach(table=>{
+    channel=channel.on('postgres_changes',{event:'*',schema:'public',table,filter:'household_id=eq.'+householdId},refresh);
+  });
+  window.organizaRealtimeChannel=channel.subscribe(status=>{
+    if(status==='SUBSCRIBED')setCloudStatus('Sincronização em tempo real','ok');
+    else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')setCloudStatus('Tempo real indisponível · atualize a página','error');
+  });
 };
 window.addEventListener('organiza-cloud-loaded',()=>{
   const st=window.organizaState;
