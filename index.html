@@ -113,7 +113,6 @@ function formatDate(s){if(!s)return '—';return new Date(s+'T12:00:00').toLocal
 function showPage(name){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));$('page-'+name).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));const titles={dashboard:'Olá! Vamos cuidar do seu dinheiro? ✨',transactions:'Seus lançamentos',bills:'Contas a pagar',goals:'Metas que saem do papel',assistant:'Converse com seu assistente',reports:'Seus números em perspectiva',family:'Seu espaço familiar'};$('pageTitle').textContent=titles[name];if(name==='transactions')renderTransactions();if(name==='bills')renderBills();if(name==='goals')renderGoals();if(name==='reports')renderReports();if(name==='family')window.renderFamilyPage?.()}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 $('today').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
-$('mode').addEventListener('change',()=>{});
 $('period').addEventListener('change',renderAll);
 function filteredTx(){if($('period').value==='all')return state.transactions;const m=todayISO().slice(0,7);return state.transactions.filter(t=>t.date.slice(0,7)===m)}
 function sum(list,type){return list.filter(x=>x.type===type).reduce((a,x)=>a+Number(x.amount),0)}
@@ -168,7 +167,7 @@ window.renderFamilyPage=async function(){
  const names=Object.fromEntries((profiles.data||[]).map(p=>[p.id,p.full_name||'Membro']));
  el('familyMemberCount').textContent=(members||[]).length+' pessoa(s)';
  el('familyMembers').innerHTML=(members||[]).map(m=>'<div class="list-row"><div class="list-left"><div class="avatar">'+esc((names[m.user_id]||m.display_name||'M').trim().split(/\\s+/).slice(0,2).map(v=>v[0]).join('').toUpperCase())+'</div><div><b>'+esc(names[m.user_id]||m.display_name||'Membro')+'</b><small>'+esc(m.user_id===window.organizaCurrentUserId?'Você': 'Participante')+'</small></div></div><span class="tag '+(m.role==='owner'?'paid':'')+'">'+(m.role==='owner'?'Proprietário':m.role==='admin'?'Administrador':'Membro')+'</span></div>').join('')||'<div class="empty">Nenhum participante encontrado.</div>';
-}
+};
 el('createInviteBtn').addEventListener('click',async()=>{
  const btn=el('createInviteBtn');btn.disabled=true;btn.textContent='Gerando…';
  try{const {data,error}=await supabase.rpc('create_household_invite',{target_household:activeHousehold.id});if(error)throw error;el('inviteResult').innerHTML='<div class="panel" style="background:#f1f7f3;box-shadow:none;padding:14px"><small style="color:var(--muted)">CÓDIGO DE CONVITE · VÁLIDO POR 7 DIAS</small><h2 style="letter-spacing:3px;margin:8px 0;font:800 25px Manrope">'+esc(data)+'</h2><button class="secondary" type="button" id="copyInviteBtn">Copiar código</button></div>';el('copyInviteBtn').addEventListener('click',()=>navigator.clipboard.writeText(String(data)));}catch(err){el('inviteResult').innerHTML='<p class="notice" style="color:#bd5d56">'+esc(err.message||'Não foi possível gerar o convite.')+'</p>';}finally{btn.disabled=false;btn.textContent='＋ Gerar código de convite';}
