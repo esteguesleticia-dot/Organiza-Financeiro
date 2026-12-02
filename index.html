@@ -20,7 +20,7 @@
 .auth-status{font-size:11px;line-height:1.5;color:var(--muted);min-height:17px;margin-top:12px}.auth-status.error{color:#bd5d56}.auth-status.success{color:#188562}
 .auth-user{font-size:10px;color:var(--muted);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cloud-sync{font-size:10px;color:var(--muted);white-space:nowrap;padding:0 5px}.cloud-sync.ok{color:#188562}.cloud-sync.error{color:#bd5d56}
-.auth-logout{border:1px solid var(--line);background:white;border-radius:10px;padding:8px 9px;font-size:10px;color:var(--ink);font-weight:700;white-space:nowrap;flex-shrink:0}.profile .auth-logout{margin-left:auto}.profile-info{min-width:0;overflow:hidden}.profile-info b,.profile-info small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.auth-logout{border:1px solid var(--line);background:white;border-radius:10px;padding:8px 9px;font-size:10px;color:var(--ink);font-weight:700;white-space:nowrap;flex-shrink:0}.profile{position:relative}.profile .auth-logout{position:absolute;right:0;bottom:calc(100% + 8px);margin:0;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(4px);transition:opacity .18s ease,transform .18s ease,visibility .18s}.profile:hover .auth-logout,.profile:focus-within .auth-logout{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0)}.profile-info{min-width:0;overflow:hidden}.profile-info b,.profile-info small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .auth-hidden{display:none!important}
 @media(max-width:760px){.auth-card{padding:23px}.auth-user{display:none}.cloud-sync{display:none}}
 </style></head>
