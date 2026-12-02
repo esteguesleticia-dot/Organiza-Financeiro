@@ -245,7 +245,7 @@ window.organizaCloudInit=async function(userId,householdId){
 let cloudSaveQueue=Promise.resolve();
 window.organizaCloudSave=function(data){
   const snapshot=JSON.parse(JSON.stringify(data));
-  cloudSaveQueue=cloudSaveQueue.then(async()=>{
+  cloudSaveQueue=cloudSaveQueue.catch(()=>{}).then(async()=>{
   data=snapshot;
   if(!window.organizaCloudReady||!window.organizaCloudHouseholdId)return;
   const household_id=window.organizaCloudHouseholdId;
