@@ -30,6 +30,6 @@ Nunca coloque `service_role`/secret keys, senha do banco ou outros segredos em a
 - Consulta de associação a um espaço existente.
 
 ## 5. O que ainda falta
-A autenticação está integrada, mas os lançamentos, contas e metas da interface ainda são salvos no armazenamento local do navegador. A sincronização dessas informações com as tabelas do Supabase e o convite de outros membros da família serão implementados em etapas seguintes. Não considere os dados sincronizados entre dispositivos ou pessoas ainda.
+A autenticação está integrada e os lançamentos, contas a pagar e metas são carregados e salvos nas tabelas do Supabase após o login. O navegador mantém uma cópia local de apoio. A atualização em tempo real entre sessões abertas e o convite/entrada de outros membros da família ainda serão implementados. Orçamentos, cartões, parcelas e notificações também ainda não estão sincronizados.
 
 O SQL foi adicionado ao GitHub, mas precisa ser executado no painel do Supabase para ativar as tabelas, políticas e funções.
