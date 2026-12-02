@@ -276,3 +276,32 @@ create policy "installments_delete_editors" on public.installments for delete to
 
 create policy "notifications_select_own" on public.notifications for select to authenticated using (user_id = auth.uid() and public.is_household_member(household_id));
 create policy "notifications_update_own" on public.notifications for update to authenticated using (user_id = auth.uid() and public.is_household_member(household_id)) with check (user_id = auth.uid() and public.is_household_member(household_id));
+
+
+-- Cria o espaço e vincula o primeiro usuário como proprietário em uma única operação.
+-- Necessário porque um usuário ainda não é membro do espaço no momento da criação.
+create or replace function public.create_household_with_owner(household_name text, household_kind text default 'individual')
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare new_household_id uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+  if household_kind not in ('individual','family') then
+    raise exception 'Invalid household type';
+  end if;
+  insert into public.households (name, owner_id, household_type)
+  values (trim(household_name), auth.uid(), household_kind)
+  returning id into new_household_id;
+  insert into public.household_members (household_id, user_id, role)
+  values (new_household_id, auth.uid(), 'owner');
+  return new_household_id;
+end;
+$$;
+
+revoke all on function public.create_household_with_owner(text,text) from public;
+grant execute on function public.create_household_with_owner(text,text) to authenticated;
