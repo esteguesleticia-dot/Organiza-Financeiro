@@ -139,7 +139,7 @@ const recent=[...state.transactions].sort((a,b)=>b.date.localeCompare(a.date)).s
 const upcoming=state.bills.filter(b=>!b.paid).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,4);$('upcomingList').innerHTML=upcoming.map(b=>'<div class="list-row"><div class="list-left"><div class="list-icon" style="background:var(--yellow2)">▤</div><div><b>'+esc(b.name)+'</b><small>Vence em '+formatDate(b.date)+'</small></div></div><span class="amount">'+money(b.amount)+'</span></div>').join('')||'<div class="empty">Tudo em dia por aqui! ✨</div>'}
 function spreadsheetFiltered(){
  const q=($('sheetSearch').value||'').toLowerCase(),type=$('sheetType').value,period=$('sheetPeriod').value,now=todayISO(),week=new Date();week.setDate(week.getDate()-6);const weekISO=new Date(week.getTime()-week.getTimezoneOffset()*60000).toISOString().slice(0,10);
- return [...state.transactions].filter(t=>(type==='all'||t.type===type)&&[t.description,t.category,t.person].join(' ').toLowerCase().includes(q)&&(period==='all'||(period==='month'?t.date.slice(0,7)===now.slice(0,7):t.date>=weekISO))).sort((a,b)=>b.date.localeCompare(a.date));
+ return [...state.transactions].filter(t=>(type==='all'||t.type===type)&&[t.description,t.category,t.person].join(' ').toLowerCase().includes(q)&&(period==='all'||(period==='month'?t.date.slice(0,7)===now.slice(0,7):(t.date>=weekISO&&t.date<=now)))).sort((a,b)=>b.date.localeCompare(a.date));
 }
 function renderSpreadsheet(){
  const rows=spreadsheetFiltered(),inc=sum(rows,'income'),out=sum(rows,'expense');$('sheetIncome').textContent=money(inc);$('sheetExpense').textContent=money(out);$('sheetBalance').textContent=money(inc-out);$('sheetBalance').className=inc-out>=0?'positive':'negative';$('sheetCount').textContent=rows.length;
@@ -154,18 +154,18 @@ async function saveSpreadsheetRow(id){
 }
 function exportSpreadsheetCSV(){
  const rows=[['Tipo','Descrição','Categoria','Data','Valor','Responsável'],...spreadsheetFiltered().map(t=>[t.type==='income'?'Entrada':'Saída',t.description,t.category,t.date,t.amount,t.person||''])];
- const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n'),blob=new Blob(['\\ufeff'+csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='organiza-planilha-financeira.csv';a.click();URL.revokeObjectURL(url);
+ const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n'),blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='organiza-planilha-financeira.csv';a.click();URL.revokeObjectURL(url);
 }
 function parseSpreadsheetCSVLine(line){
  const cells=[];let value='',quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'&&quoted&&line[i+1]==='"'){value+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===';'&&!quoted){cells.push(value);value='';}else value+=ch;}cells.push(value);return cells;
 }
 async function importSpreadsheetCSV(input){
  const file=input.files?.[0];if(!file)return;try{
-  const content=(await file.text()).replace(/^\\ufeff/,'').trim(),lines=content.split(/\\r?\\n/);if(lines.length<2)throw new Error('A planilha não contém linhas para importar.');
+  const content=(await file.text()).replace(/^\ufeff/,'').trim(),lines=content.split(/\r?\n/);if(lines.length<2)throw new Error('A planilha não contém linhas para importar.');
   const header=parseSpreadsheetCSVLine(lines[0]).map(x=>x.trim().toLowerCase()),idx={type:header.indexOf('tipo'),description:header.indexOf('descrição'),category:header.indexOf('categoria'),date:header.indexOf('data'),amount:header.indexOf('valor'),person:header.indexOf('responsável')};
   if(Object.values(idx).some(v=>v<0))throw new Error('Use o CSV exportado pelo Organiza, com as colunas Tipo, Descrição, Categoria, Data, Valor e Responsável.');
   const imported=[];for(const line of lines.slice(1)){if(!line.trim())continue;const cells=parseSpreadsheetCSVLine(line),type=(cells[idx.type]||'').trim().toLowerCase(),amount=Number((cells[idx.amount]||'').replace(',','.')),date=(cells[idx.date]||'').trim(),description=(cells[idx.description]||'').trim(),category=(cells[idx.category]||'Outros').trim();
-   if(!description||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!Number.isFinite(amount)||amount<=0)continue;
+   if(!description||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(amount)||amount<=0)continue;
    imported.push({id:uid(),type:(type==='entrada'||type==='income')?'income':'expense',amount,description,category,date,person:(cells[idx.person]||'').trim()||window.organizaCurrentUserName||'Eu',created_by:window.organizaCurrentUserId});
   }
   if(!imported.length)throw new Error('Nenhuma linha válida foi encontrada. Confira as datas e os valores.');
