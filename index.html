@@ -180,7 +180,7 @@ async function finishLogin(user){
   if(createError){message('Login realizado, mas não foi possível criar seu espaço. Verifique se executou o schema.sql atualizado. '+createError.message,'error');return;}
   activeHousehold={id:householdId,name,household_type:kind};
  }
- await window.organizaCloudInit(user.id,activeHousehold.id);
+ try{await window.organizaCloudInit(user.id,activeHousehold.id);}catch(err){message('Seu login foi realizado, mas não consegui carregar os dados do espaço: '+err.message,'error');return;}
  localStorage.removeItem('organiza-new-household-type');localStorage.removeItem('organiza-new-household-name');
  gate.classList.add('auth-hidden');app.classList.remove('auth-hidden');
  let old=document.getElementById('authLogout');if(!old){old=document.createElement('button');old.id='authLogout';old.className='auth-logout';old.textContent='Sair';document.querySelector('.top-actions').prepend(old);old.addEventListener('click',async()=>{await supabase.auth.signOut();location.reload()});}
@@ -217,7 +217,7 @@ initAuth();
 
 window.organizaCloudInit=async function(userId,householdId){
   window.organizaCloudHouseholdId=householdId;
-  const decodeCategory=(notes)=>String(notes||'').startsWith('__organiza_category:')?String(notes).slice(23):'Outros';
+  const decodeCategory=(notes)=>String(notes||'').startsWith('__organiza_category:')?String(notes).slice(20):'Outros';
   const [txRes,billRes,goalRes]=await Promise.all([
     supabase.from('transactions').select('*').eq('household_id',householdId),
     supabase.from('bills').select('*').eq('household_id',householdId),
@@ -225,22 +225,18 @@ window.organizaCloudInit=async function(userId,householdId){
   ]);
   const firstError=txRes.error||billRes.error||goalRes.error;
   if(firstError)throw new Error('Não foi possível carregar os dados financeiros: '+firstError.message);
+  const current=window.organizaState||{transactions:[],bills:[],goals:[]};
   const hasRemote=txRes.data.length+billRes.data.length+goalRes.data.length>0;
-  if(hasRemote){
-    window.organizaState={
-      transactions:txRes.data.map(t=>({id:t.id,type:t.transaction_type,amount:Number(t.amount),description:t.description,category:decodeCategory(t.notes),date:t.transaction_date,person:'Meu espaço'})),
-      bills:billRes.data.map(b=>({id:b.id,name:b.description,amount:Number(b.amount),date:b.due_date,category:decodeCategory(b.notes),paid:b.status==='paid'})),
-      goals:goalRes.data.map(g=>({id:g.id,name:g.title,target:Number(g.target_amount),saved:Number(g.saved_amount)}))
-    };
-  }else{
-    window.organizaState=window.organizaState||{transactions:[],bills:[],goals:[]};
-  }
-  const current=window.organizaState;
+  const needsMigration=(!txRes.data.length&&current.transactions.length)||(!billRes.data.length&&current.bills.length)||(!goalRes.data.length&&current.goals.length);
+  current.transactions=txRes.data.length?txRes.data.map(t=>({id:t.id,type:t.transaction_type,amount:Number(t.amount),description:t.description,category:decodeCategory(t.notes),date:t.transaction_date,person:'Meu espaço'})):current.transactions;
+  current.bills=billRes.data.length?billRes.data.map(b=>({id:b.id,name:b.description,amount:Number(b.amount),date:b.due_date,category:decodeCategory(b.notes),paid:b.status==='paid'})):current.bills;
+  current.goals=goalRes.data.length?goalRes.data.map(g=>({id:g.id,name:g.title,target:Number(g.target_amount),saved:Number(g.saved_amount)})):current.goals;
+  window.organizaState=current;
   for(const list of [current.transactions,current.bills,current.goals])for(const item of list)if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item.id))item.id=crypto.randomUUID();
   window.organizaState=current;
   localStorage.setItem('organiza-v1',JSON.stringify(current));
   window.organizaCloudReady=true;
-  if(!hasRemote)await window.organizaCloudSave(current);
+  if(!hasRemote||needsMigration)await window.organizaCloudSave(current);
   window.dispatchEvent(new CustomEvent('organiza-cloud-loaded'));
 };
 window.organizaCloudSave=async function(data){
