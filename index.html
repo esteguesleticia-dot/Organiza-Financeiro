@@ -20,7 +20,7 @@
 .auth-status{font-size:11px;line-height:1.5;color:var(--muted);min-height:17px;margin-top:12px}.auth-status.error{color:#bd5d56}.auth-status.success{color:#188562}
 .auth-user{font-size:10px;color:var(--muted);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cloud-sync{font-size:10px;color:var(--muted);white-space:nowrap;padding:0 5px}.cloud-sync.ok{color:#188562}.cloud-sync.error{color:#bd5d56}
-.auth-logout{border:1px solid var(--line);background:white;border-radius:10px;padding:9px 11px;font-size:11px;color:var(--ink);font-weight:700}
+.auth-logout{border:1px solid var(--line);background:white;border-radius:10px;padding:8px 9px;font-size:10px;color:var(--ink);font-weight:700;white-space:nowrap;flex-shrink:0}.profile .auth-logout{margin-left:auto}.profile-info{min-width:0;overflow:hidden}.profile-info b,.profile-info small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .auth-hidden{display:none!important}
 @media(max-width:760px){.auth-card{padding:23px}.auth-user{display:none}.cloud-sync{display:none}}
 </style></head>
@@ -52,7 +52,7 @@
   <button data-page="assistant"><span class="ico">✧</span>Assistente IA</button>
   <button data-page="reports"><span class="ico">▥</span>Relatórios</button>
  </nav>
- <div class="side-bottom"><div class="tip"><strong>✦ Um passo de cada vez</strong><p>Organizar suas finanças é construir tranquilidade para o futuro.</p></div><div class="profile"><div class="avatar">LE</div><div><b>Meu espaço</b><small>Plano pessoal</small></div></div></div>
+ <div class="side-bottom"><div class="tip"><strong>✦ Um passo de cada vez</strong><p>Organizar suas finanças é construir tranquilidade para o futuro.</p></div><div class="profile"><div class="avatar" id="profileAvatar">LE</div><div class="profile-info"><b id="profileName">Meu espaço</b><small id="profileEmail">Plano pessoal</small></div></div></div>
 </aside>
 <main class="main">
  <header class="topbar"><div><div class="eyebrow" id="today"></div><h1 id="pageTitle">Olá! Vamos cuidar do seu dinheiro? ✨</h1></div><div class="top-actions"><span id="cloudSyncStatus" class="cloud-sync" role="status" aria-live="polite">Aguardando conexão…</span><select class="pill-select" id="mode"><option value="individual">◉ Individual</option><option value="family">♧ Família</option></select><button class="icon-btn" title="Notificações" onclick="showPage('bills')">♧</button><button class="primary" onclick="openModal()">＋ Novo lançamento</button></div></header>
@@ -111,7 +111,7 @@ function formatDate(s){if(!s)return '—';return new Date(s+'T12:00:00').toLocal
 function showPage(name){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));$('page-'+name).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));const titles={dashboard:'Olá! Vamos cuidar do seu dinheiro? ✨',transactions:'Seus lançamentos',bills:'Contas a pagar',goals:'Metas que saem do papel',assistant:'Converse com seu assistente',reports:'Seus números em perspectiva'};$('pageTitle').textContent=titles[name];if(name==='transactions')renderTransactions();if(name==='bills')renderBills();if(name==='goals')renderGoals();if(name==='reports')renderReports()}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 $('today').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
-$('mode').addEventListener('change',e=>{document.querySelector('.profile b').textContent=e.target.value==='family'?'Minha família':'Meu espaço';document.querySelector('.profile small').textContent=e.target.value==='family'?'Painel compartilhado neste dispositivo':'Plano pessoal';});
+$('mode').addEventListener('change',()=>{});
 $('period').addEventListener('change',renderAll);
 function filteredTx(){if($('period').value==='all')return state.transactions;const m=todayISO().slice(0,7);return state.transactions.filter(t=>t.date.slice(0,7)===m)}
 function sum(list,type){return list.filter(x=>x.type===type).reduce((a,x)=>a+Number(x.amount),0)}
@@ -185,9 +185,10 @@ async function finishLogin(user){
  try{await window.organizaCloudInit(user.id,activeHousehold.id);}catch(err){message('Seu login foi realizado, mas não consegui carregar os dados do espaço: '+err.message,'error');return;}
  localStorage.removeItem('organiza-new-household-type');localStorage.removeItem('organiza-new-household-name');
  gate.classList.add('auth-hidden');app.classList.remove('auth-hidden');
- let old=document.getElementById('authLogout');if(!old){old=document.createElement('button');old.id='authLogout';old.className='auth-logout';old.textContent='Trocar conta';old.title='Sair desta conta e entrar com outra';document.querySelector('.top-actions').prepend(old);old.addEventListener('click',async()=>{old.disabled=true;old.textContent='Saindo…';try{if(window.organizaCloudReady&&window.organizaCloudSave){await window.organizaCloudSave(window.organizaState||{transactions:[],bills:[],goals:[]});if(window.organizaCloudLastError)throw new Error(window.organizaCloudLastError)}const {error}=await supabase.auth.signOut({scope:'local'});if(error)throw error;}catch(err){console.error('Não foi possível sair da conta:',err);setCloudStatus('Não foi possível concluir a troca','error');old.disabled=false;old.textContent='Trocar conta';}});}
- let who=document.getElementById('authWho');if(!who){who=document.createElement('span');who.id='authWho';who.className='auth-user';document.querySelector('.top-actions').prepend(who);}
- who.textContent=user.email||activeHousehold.name;who.title=activeHousehold.name+' · '+user.email;
+ const profileName=user.user_metadata?.full_name||user.email?.split('@')[0]||'Meu perfil';
+ el('profileName').textContent=profileName;el('profileEmail').textContent=user.email||activeHousehold.name;
+ el('profileAvatar').textContent=profileName.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase();
+ let old=document.getElementById('authLogout');if(!old){old=document.createElement('button');old.id='authLogout';old.type='button';old.className='auth-logout';old.textContent='Trocar conta';old.title='Salvar, sair desta conta e entrar com outra';document.querySelector('.profile').appendChild(old);old.addEventListener('click',async()=>{old.disabled=true;old.textContent='Saindo…';try{if(window.organizaCloudReady&&window.organizaCloudSave){await window.organizaCloudSave(window.organizaState||{transactions:[],bills:[],goals:[]});if(window.organizaCloudLastError)throw new Error(window.organizaCloudLastError)}const {error}=await supabase.auth.signOut({scope:'local'});if(error)throw error;}catch(err){console.error('Não foi possível sair da conta:',err);setCloudStatus('Não foi possível concluir a troca','error');old.disabled=false;old.textContent='Trocar conta';}});}
  setCloudStatus('Dados conectados à nuvem','ok');
 }
 form.addEventListener('submit',async e=>{
