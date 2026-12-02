@@ -362,7 +362,7 @@ initAuth();
 
 window.organizaCloudInit=async function(userId,householdId){
   window.organizaCloudHouseholdId=householdId;
-  const decodeCategory=(notes)=>String(notes||'').startsWith('__organiza_category:')?String(notes).slice(20).replace(/\\|__organiza_kind:(fixed|variable)$/,''):'Outros';\n  const decodeExpenseKind=(notes)=>String(notes||'').match(/\\|__organiza_kind:(fixed|variable)$/)?.[1]||'variable';
+  const decodeCategory=(notes)=>String(notes||'').startsWith('__organiza_category:')?String(notes).slice(20).replace(/\|__organiza_kind:(fixed|variable)$/,''):'Outros';\n  const decodeExpenseKind=(notes)=>String(notes||'').match(/\|__organiza_kind:(fixed|variable)$/)?.[1]||'variable';
   const [txRes,billRes,goalRes]=await Promise.all([
     supabase.from('transactions').select('*').eq('household_id',householdId),
     supabase.from('bills').select('*').eq('household_id',householdId),
@@ -428,7 +428,7 @@ window.organizaRefreshFromCloud=async function(){
     ]);
     const error=txRes.error||billRes.error||goalRes.error;
     if(error)throw error;
-    const decodeCategory=notes=>String(notes||'').startsWith('__organiza_category:')?String(notes).slice(20).replace(/\\|__organiza_kind:(fixed|variable)$/,''):'Outros';\n    const decodeExpenseKind=notes=>String(notes||'').match(/\\|__organiza_kind:(fixed|variable)$/)?.[1]||'variable';
+    const decodeCategory=notes=>String(notes||'').startsWith('__organiza_category:')?String(notes).slice(20).replace(/\|__organiza_kind:(fixed|variable)$/,''):'Outros';\n    const decodeExpenseKind=notes=>String(notes||'').match(/\|__organiza_kind:(fixed|variable)$/)?.[1]||'variable';
     const refreshed={
       transactions:(txRes.data||[]).map(t=>({id:t.id,type:t.transaction_type,amount:Number(t.amount),description:t.description,category:decodeCategory(t.notes),expenseKind:decodeExpenseKind(t.notes),date:t.transaction_date,person:window.organizaMemberNames?.[t.created_by]||'Membro',created_by:t.created_by})),
       bills:(billRes.data||[]).map(b=>({id:b.id,name:b.description,amount:Number(b.amount),date:b.due_date,category:decodeCategory(b.notes),paid:b.status==='paid',created_by:b.created_by})),
