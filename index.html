@@ -102,7 +102,7 @@ const seed={transactions:[
 bills:[{id:'b1',name:'Internet',amount:109.9,date:todayISO(),category:'Serviços',paid:false},{id:'b2',name:'Energia elétrica',amount:168.4,date:todayISO(),category:'Moradia',paid:false},{id:'b3',name:'Mensalidade',amount:320,date:todayISO(),category:'Educação',paid:true}],
 goals:[{id:'g1',name:'Reserva de emergência',target:5000,saved:1850},{id:'g2',name:'Viagem de férias',target:3500,saved:950}]};
 let state=loadState();window.organizaState=state;
-function loadState(){try{const x=JSON.parse(localStorage.getItem('organiza-v1'));return x?{...seed,...x}:structuredClone(seed)}catch{return structuredClone(seed)}}
+function loadState(){try{const x=JSON.parse(localStorage.getItem('organiza-v1'));return x?{transactions:[],bills:[],goals:[],...x}:{transactions:[],bills:[],goals:[]}}catch{return {transactions:[],bills:[],goals:[]}}}
 function save(){window.organizaState=state;localStorage.setItem('organiza-v1',JSON.stringify(state));renderAll();if(window.organizaCloudSave)window.organizaCloudSave(state)}
 const $=id=>document.getElementById(id);
 function formatDate(s){if(!s)return '—';return new Date(s+'T12:00:00').toLocaleDateString('pt-BR')}
