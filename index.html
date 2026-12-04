@@ -147,12 +147,12 @@ function filteredTx(){if($('period').value==='all')return state.transactions;con
 function sum(list,type){return list.filter(x=>x.type===type).reduce((a,x)=>a+Number(x.amount),0)}
 function budgetStorageKey(){return 'organiza-budgets-'+(window.organizaCloudHouseholdId||'local')}
 function getBudgets(){try{return JSON.parse(localStorage.getItem(budgetStorageKey())||'[]')}catch{return []}}
-function saveBudget(event){event.preventDefault();const category=$('budgetCategory').value,amount=Number($('budgetAmount').value),month=$('budgetMonth').value;if(!month||!Number.isFinite(amount)||amount<=0)return;const list=getBudgets(),index=list.findIndex(b=>b.category===category&&b.month===month),item={category,amount,month};if(index>=0)list[index]=item;else list.push(item);localStorage.setItem(budgetStorageKey(),JSON.stringify(list));$('budgetAmount').value='';renderBudgets()}
+function saveBudget(event){event.preventDefault();const category=$('budgetCategory').value,amount=Number($('budgetAmount').value),month=$('budgetMonth').value;if(!month||!Number.isFinite(amount)||amount<=0)return;const list=getBudgets(),index=list.findIndex(b=>b.category===category&&b.month===month),item={category,amount,month};if(index>=0)list[index]=item;else list.push(item);localStorage.setItem(budgetStorageKey(),JSON.stringify(list));$('budgetAmount').value='';renderBudgets();if(window.organizaCloudBudgetSave)window.organizaCloudBudgetSave(item).catch(err=>{console.error('Falha ao sincronizar orçamento:',err);setCloudStatus('Orçamento não sincronizado','error')})}
 function renderBudgets(){const month=$('budgetMonth').value||todayISO().slice(0,7),budgets=getBudgets().filter(b=>b.month===month),expenses=state.transactions.filter(t=>t.type==='expense'&&t.date?.slice(0,7)===month),usedBy={};expenses.forEach(t=>{const k=t.category||'Outros';usedBy[k]=(usedBy[k]||0)+Number(t.amount||0)});const totalLimit=budgets.reduce((a,b)=>a+Number(b.amount||0),0),totalUsed=budgets.reduce((a,b)=>a+(usedBy[b.category]||0),0);$('budgetTotalLimit').textContent=money(totalLimit);$('budgetTotalUsed').textContent=money(totalUsed);$('budgetRemaining').textContent=money(totalLimit-totalUsed);$('budgetRemaining').className=totalLimit-totalUsed>=0?'positive':'negative';$('budgetMonthLabel').textContent=new Date(month+'-15T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});$('budgetRows').innerHTML=budgets.sort((a,b)=>a.category.localeCompare(b.category)).map(b=>{const used=usedBy[b.category]||0,pct=used/Number(b.amount)*100,level=pct>=100?'danger':pct>=80?'warning':'ok',label=pct>=100?'Limite ultrapassado':pct>=80?'Atenção: perto do limite':'Dentro do planejado';return '<div class="list-row" style="display:block;padding:15px 0"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><b>'+esc(b.category)+'</b><span class="amount '+(level==='danger'?'negative':level==='ok'?'positive':'')+'">'+money(used)+' / '+money(b.amount)+'</span></div><div style="height:9px;background:var(--green2);border-radius:10px;overflow:hidden;margin:10px 0 6px"><div style="height:100%;width:'+Math.min(100,pct)+'%;background:'+(level==='danger'?'#d96c61':level==='warning'?'#d5a33d':'var(--green)')+';border-radius:10px"></div></div><div style="display:flex;justify-content:space-between;gap:10px"><small>'+label+' · '+pct.toFixed(1).replace('.',',')+'%</small><button class="action" type="button" onclick="deleteBudget(\''+esc(b.category)+'\',\''+month+'\')">Excluir limite</button></div></div>'}).join('')||'<div class="empty">Nenhum limite cadastrado para este mês. Use o formulário acima para começar.</div>';renderBudgetComparison(month,budgets,usedBy)}
 function renderBudgetHistoryReport(){const el=$('reportBudgetHistory');if(!el)return;const now=new Date(),rows=[];for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1),month=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),budgets=getBudgets().filter(b=>b.month===month),limits={};budgets.forEach(b=>limits[b.category]=(limits[b.category]||0)+Number(b.amount||0));const planned=Object.values(limits).reduce((a,v)=>a+v,0),actual=state.transactions.filter(t=>t.type==='expense'&&t.date?.slice(0,7)===month&&Object.prototype.hasOwnProperty.call(limits,t.category||'Outros')).reduce((a,t)=>a+Number(t.amount||0),0),diff=planned-actual,label=d.toLocaleDateString('pt-BR',{month:'short',year:'2-digit'}).replace('.','');rows.push({month,label,planned,actual,diff,hasBudget:budgets.length>0})}el.innerHTML=rows.map(r=>'<tr><td>'+r.label+'</td><td class="right">'+(r.hasBudget?money(r.planned):'—')+'</td><td class="right">'+(r.hasBudget?money(r.actual):'—')+'</td><td class="right">'+(r.hasBudget?'<b class="'+(r.diff>=0?'positive':'negative')+'">'+money(r.diff)+'</b>':'—')+'</td><td>'+(r.hasBudget?(r.diff<0?'<span class="negative">Acima do planejado</span>':r.diff===0?'Limite atingido':'Dentro do planejado'):'<small>Sem orçamento</small>')+'</td></tr>').join('')}
 function renderBudgetComparison(month,budgets,usedBy){const el=$('budgetComparison');if(!el)return;if(!budgets.length){el.innerHTML='<div class="empty">Nenhum orçamento definido para este mês.</div>';return}el.innerHTML=budgets.slice().sort((a,b)=>a.category.localeCompare(b.category)).map(b=>{const limit=Number(b.amount)||0,used=usedBy[b.category]||0,diff=limit-used,cls=diff<0?'negative':'positive',status=diff<0?'Acima do limite':diff===0?'Limite atingido':'Ainda disponível';return '<div class="list-row"><div class="list-left"><div><b>'+esc(b.category)+'</b><small>'+status+'</small></div></div><div style="text-align:right"><b class="'+cls+'">'+(diff<0?'Excedente: ':'Disponível: ')+money(Math.abs(diff))+'</b><small style="display:block">Planejado '+money(limit)+' · Realizado '+money(used)+'</small></div></div>'}).join('')}
 function renderBudgetDashboardAlerts(){const el=$('dashboardBudgetAlerts');if(!el)return;const month=todayISO().slice(0,7),budgets=getBudgets().filter(b=>b.month===month),used={};state.transactions.filter(t=>t.type==='expense'&&t.date?.slice(0,7)===month).forEach(t=>{const k=t.category||'Outros';used[k]=(used[k]||0)+Number(t.amount||0)});const alerts=budgets.map(b=>({category:b.category,limit:Number(b.amount)||0,used:used[b.category]||0})).filter(x=>x.limit>0&&x.used/x.limit>=.8).sort((a,b)=>(b.used/b.limit)-(a.used/a.limit));if(!alerts.length){el.style.display='none';el.innerHTML='';return}el.style.display='block';el.innerHTML='<div class="panel-title"><h3>⚑ Atenção ao orçamento</h3><button class="action" onclick="showPage(\'budgets\')">Ver orçamento →</button></div>'+alerts.map(x=>{const pct=x.used/x.limit*100,over=pct>=100;return '<div class="list-row"><div class="list-left"><div><b>'+esc(x.category)+'</b><small>'+(over?'Limite ultrapassado':'Você já utilizou '+pct.toFixed(0)+'% do limite')+'</small></div></div><span class="amount '+(over?'negative':'')+'">'+money(x.used)+' / '+money(x.limit)+'</span></div>'}).join('')}
-function deleteBudget(category,month){const list=getBudgets().filter(b=>!(b.category===category&&b.month===month));localStorage.setItem(budgetStorageKey(),JSON.stringify(list));renderBudgets()}
+function deleteBudget(category,month){const list=getBudgets().filter(b=>!(b.category===category&&b.month===month));localStorage.setItem(budgetStorageKey(),JSON.stringify(list));renderBudgets();if(window.organizaCloudBudgetDelete)window.organizaCloudBudgetDelete(category,month).catch(err=>{console.error('Falha ao excluir orçamento na nuvem:',err);setCloudStatus('Não foi possível excluir na nuvem','error')})}
 function renderDashboard(){const tx=filteredTx(),inc=sum(tx,'income'),out=sum(tx,'expense'),pending=state.bills.filter(b=>!b.paid).reduce((a,b)=>a+b.amount,0);$('balance').textContent=money(inc-out);$('income').textContent=money(inc);$('expense').textContent=money(out);$('pending').textContent=money(pending);$('balance').className=inc-out>=0?'positive':'negative';
 const months=[];for(let i=5;i>=0;i--){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);const key=d.toISOString().slice(0,7);months.push({key,label:d.toLocaleDateString('pt-BR',{month:'short'}).replace('.','')})}
 const max=Math.max(1,...months.flatMap(m=>{const a=state.transactions.filter(t=>t.date.startsWith(m.key));return [sum(a,'income'),sum(a,'expense')]}));$('monthlyBars').innerHTML=months.map(m=>{const a=state.transactions.filter(t=>t.date.startsWith(m.key));const i=sum(a,'income'),o=sum(a,'expense');return '<div class="bar-group" title="'+m.label+' • Entradas '+money(i)+' • Saídas '+money(o)+'"><div class="bar in" style="height:'+Math.max(3,i/max*145)+'px"></div><div class="bar out" style="height:'+Math.max(3,o/max*145)+'px"></div></div>'}).join('');$('barLabels').innerHTML=months.map(m=>'<span>'+m.label+'</span>').join('');
@@ -381,6 +381,7 @@ async function finishLogin(user,preferredHouseholdId=null){
  window.organizaMemberNames=Object.fromEntries((profileRes.data||[]).map(p=>[p.id,p.full_name||'Membro']));
  const profileName=user.user_metadata?.full_name||window.organizaMemberNames[user.id]||user.email?.split('@')[0]||'Meu perfil';window.organizaCurrentUserName=profileName;
  try{await window.organizaCloudInit(user.id,activeHousehold.id);}catch(err){message('Seu login foi realizado, mas não consegui carregar os dados do espaço: '+err.message,'error');return;}
+ await window.organizaCloudBudgetsInit?.();
  window.organizaSetupRealtime(activeHousehold.id);
  localStorage.removeItem('organiza-new-household-type');localStorage.removeItem('organiza-new-household-name');
  gate.classList.add('auth-hidden');app.classList.remove('auth-hidden');
@@ -466,6 +467,41 @@ window.organizaCloudSave=function(data){
   else window.organizaCloudLastError=null;
   });
   return cloudSaveQueue;
+};
+window.organizaCloudBudgetsInit=async function(){
+ if(!window.organizaCloudReady||!window.organizaCloudHouseholdId)return;
+ const householdId=window.organizaCloudHouseholdId,key='organiza-budgets-'+householdId;
+ const local=(()=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return []}})();
+ const {data,error}=await supabase.from('household_budgets').select('category,amount,month_ref').eq('household_id',householdId);
+ if(error)throw new Error('Não foi possível carregar os orçamentos: '+error.message);
+ const remote=(data||[]).map(r=>({category:r.category,amount:Number(r.amount),month:String(r.month_ref).slice(0,7)}));
+ const merged=[...remote],missing=local.filter(b=>!remote.some(r=>r.category===b.category&&r.month===b.month));
+ if(missing.length){
+  const rows=missing.map(b=>({household_id:householdId,category:b.category,amount:Number(b.amount),month_ref:b.month+'-01',created_by:window.organizaCurrentUserId}));
+  const {error:saveError}=await supabase.from('household_budgets').upsert(rows,{onConflict:'household_id,category,month_ref'});
+  if(saveError)throw new Error('Não foi possível migrar os orçamentos salvos neste navegador: '+saveError.message);
+  merged.push(...missing);
+ }
+ localStorage.setItem(key,JSON.stringify(merged));
+ window.dispatchEvent(new CustomEvent('organiza-budgets-loaded'));
+};
+window.organizaCloudBudgetSave=async function(item){
+ if(!window.organizaCloudReady||!window.organizaCloudHouseholdId)return;
+ const {error}=await supabase.from('household_budgets').upsert({household_id:window.organizaCloudHouseholdId,category:item.category,amount:Number(item.amount),month_ref:item.month+'-01',created_by:window.organizaCurrentUserId},{onConflict:'household_id,category,month_ref'});
+ if(error)throw error;
+};
+window.organizaCloudBudgetDelete=async function(category,month){
+ if(!window.organizaCloudReady||!window.organizaCloudHouseholdId)return;
+ const {error}=await supabase.from('household_budgets').delete().eq('household_id',window.organizaCloudHouseholdId).eq('category',category).eq('month_ref',month+'-01');
+ if(error)throw error;
+};
+window.organizaCloudBudgetsRefresh=async function(){
+ if(!window.organizaCloudReady||!window.organizaCloudHouseholdId)return;
+ const householdId=window.organizaCloudHouseholdId,key='organiza-budgets-'+householdId;
+ const {data,error}=await supabase.from('household_budgets').select('category,amount,month_ref').eq('household_id',householdId);
+ if(error)throw error;
+ localStorage.setItem(key,JSON.stringify((data||[]).map(r=>({category:r.category,amount:Number(r.amount),month:String(r.month_ref).slice(0,7)}))));
+ window.dispatchEvent(new CustomEvent('organiza-budgets-loaded'));
 };
 window.organizaCloudDelete=async function(table,id){
   if(!window.organizaCloudReady||!window.organizaCloudHouseholdId)return;
