@@ -381,7 +381,7 @@ async function finishLogin(user,preferredHouseholdId=null){
  window.organizaMemberNames=Object.fromEntries((profileRes.data||[]).map(p=>[p.id,p.full_name||'Membro']));
  const profileName=user.user_metadata?.full_name||window.organizaMemberNames[user.id]||user.email?.split('@')[0]||'Meu perfil';window.organizaCurrentUserName=profileName;
  try{await window.organizaCloudInit(user.id,activeHousehold.id);}catch(err){message('Seu login foi realizado, mas não consegui carregar os dados do espaço: '+err.message,'error');return;}
- await window.organizaCloudBudgetsInit?.();
+ await try{await window.organizaCloudBudgetsInit?.();}catch(err){console.error('Orçamentos ainda não sincronizados:',err);setCloudStatus('Configure a sincronização de orçamentos','error');}
  window.organizaSetupRealtime(activeHousehold.id);
  localStorage.removeItem('organiza-new-household-type');localStorage.removeItem('organiza-new-household-name');
  gate.classList.add('auth-hidden');app.classList.remove('auth-hidden');
@@ -558,6 +558,7 @@ window.organizaSetupRealtime=function(householdId){
     else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')setCloudStatus('Tempo real indisponível · atualize a página','error');
   });
 };
+window.addEventListener('organiza-budgets-loaded',()=>{try{if($('page-budgets')?.classList.contains('active'))renderBudgets();if($('page-reports')?.classList.contains('active'))renderReports();renderBudgetDashboardAlerts();}catch(err){console.error('Não foi possível atualizar os orçamentos na tela:',err);}});
 window.addEventListener('organiza-cloud-loaded',()=>{
   const st=window.organizaState;
   // Atualiza a variável usada pelas telas e renderiza os dados carregados do banco.
