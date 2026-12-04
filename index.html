@@ -552,6 +552,7 @@ window.organizaSetupRealtime=function(householdId){
   ['transactions','bills','goals'].forEach(table=>{
     channel=channel.on('postgres_changes',{event:'*',schema:'public',table,filter:'household_id=eq.'+householdId},refresh);
   });
+  channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'household_budgets',filter:'household_id=eq.'+householdId},()=>window.organizaCloudBudgetsRefresh().catch(err=>console.error('Falha ao atualizar orçamentos:',err)));
   window.organizaRealtimeChannel=channel.subscribe(status=>{
     if(status==='SUBSCRIBED')setCloudStatus('Sincronização em tempo real','ok');
     else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')setCloudStatus('Tempo real indisponível · atualize a página','error');
